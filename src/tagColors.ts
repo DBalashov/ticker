@@ -1,6 +1,6 @@
 import type { TagColor } from '@/types'
 
-/** Палитра из 8 цветов для тегов; ключ используется и как CSS-класс `tag-<key>` (см. TickerTable.vue). */
+/** Палитра из 9 цветов для тегов; ключ используется и как CSS-класс `tag-<key>` (см. TickerTable.vue). */
 export const TAG_COLORS: { key: TagColor; label: string }[] = [
   { key: 'red', label: 'Красный' },
   { key: 'orange', label: 'Оранжевый' },
@@ -10,4 +10,5 @@ export const TAG_COLORS: { key: TagColor; label: string }[] = [
   { key: 'blue', label: 'Синий' },
   { key: 'purple', label: 'Фиолетовый' },
   { key: 'pink', label: 'Розовый' },
+  { key: 'black', label: 'Чёрный' },
 ]

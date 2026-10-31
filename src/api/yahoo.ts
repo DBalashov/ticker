@@ -13,18 +13,22 @@ const PERIOD_PARAMS: Record<PeriodKey, { range: string; interval: string }> = {
   '5Y': { range: '5y', interval: '1wk' },
 }
 
+interface YahooChartMeta {
+  currency?: string
+  symbol: string
+  shortName?: string
+  longName?: string
+  regularMarketPrice?: number
+  chartPreviousClose?: number
+  /** Яхоо сейчас ISIN не отдаёт, но поле учитываем на случай появления */
+  isin?: string
+}
+
 interface YahooChartResponse {
   chart: {
     result:
       | {
-          meta: {
-            currency?: string
-            symbol: string
-            shortName?: string
-            longName?: string
-            regularMarketPrice?: number
-            chartPreviousClose?: number
-          }
+          meta: YahooChartMeta
           timestamp?: number[]
           indicators: { quote: { close: (number | null)[] }[] }
         }[]
@@ -62,13 +66,36 @@ export async function fetchYahoo(symbol: string, period: PeriodKey, signal?: Abo
     baseline: result.meta.chartPreviousClose ?? points[0].c,
     points,
     source: 'live',
+    isin: result.meta.isin,
   }
+}
+
+/** Лёгкий снимок котировки (цена + ISIN, если есть) — для обогащения подсказок автодополнения. */
+export async function fetchYahooQuoteSnapshot(
+  symbol: string,
+  signal?: AbortSignal,
+): Promise<{ price?: number; currency?: string; isin?: string }> {
+  const url = `${BASE}/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`
+  const res = await fetch(url, { signal })
+  if (!res.ok) throw new Error(`Yahoo Finance: HTTP ${res.status}`)
+  const json = (await res.json()) as YahooChartResponse
+  const meta = json.chart.result?.[0]?.meta
+  if (!meta) throw new Error(json.chart.error?.description ?? 'Пустой ответ Yahoo Finance')
+  return { price: meta.regularMarketPrice, currency: meta.currency, isin: meta.isin }
 }
 
 const SUGGESTED_TYPES = new Set(['EQUITY', 'ETF', 'INDEX', 'CRYPTOCURRENCY'])
 
 interface YahooSearchResponse {
-  quotes?: { symbol?: string; shortname?: string; longname?: string; exchDisp?: string; quoteType?: string }[]
+  quotes?: {
+    symbol?: string
+    shortname?: string
+    longname?: string
+    exchDisp?: string
+    quoteType?: string
+    /** Поиск Yahoo сейчас ISIN не отдаёт, но поле учитываем на случай появления */
+    isin?: string
+  }[]
 }
 
 export async function searchYahoo(query: string, signal?: AbortSignal): Promise<SymbolSuggestion[]> {
@@ -78,5 +105,5 @@ export async function searchYahoo(query: string, signal?: AbortSignal): Promise<
   const json = (await res.json()) as YahooSearchResponse
   return (json.quotes ?? [])
     .filter((x) => x.symbol && SUGGESTED_TYPES.has(x.quoteType ?? ''))
-    .map((x) => ({ symbol: x.symbol!, name: x.longname ?? x.shortname ?? x.symbol!, exchange: x.exchDisp }))
+    .map((x) => ({ symbol: x.symbol!, name: x.longname ?? x.shortname ?? x.symbol!, exchange: x.exchDisp, isin: x.isin }))
 }

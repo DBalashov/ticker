@@ -1,7 +1,7 @@
 import type { PeriodKey, SymbolSuggestion, TickerData } from '@/types'
 import { SymbolNotFoundError } from './errors'
 import { generateMock, searchPopular } from './mock'
-import { fetchYahoo, searchYahoo } from './yahoo'
+import { fetchYahoo, fetchYahooQuoteSnapshot, searchYahoo } from './yahoo'
 
 export { SymbolNotFoundError } from './errors'
 
@@ -32,9 +32,20 @@ export async function searchSymbols(query: string): Promise<SymbolSuggestion[]> 
   if (!q) return []
   if (FORCE_MOCK) return searchPopular(q)
   try {
-    return await searchYahoo(q)
+    const suggestions = await searchYahoo(q)
+    return await withQuotes(suggestions)
   } catch (e) {
     console.warn('[market] поиск тикеров недоступен, используется локальный список', e)
     return searchPopular(q)
   }
+}
+
+/** Поиск Yahoo не возвращает цену — подгружаем её отдельно для каждой подсказки. */
+async function withQuotes(suggestions: SymbolSuggestion[]): Promise<SymbolSuggestion[]> {
+  const snapshots = await Promise.allSettled(suggestions.map((s) => fetchYahooQuoteSnapshot(s.symbol)))
+  return suggestions.map((s, i) => {
+    const snapshot = snapshots[i]
+    if (snapshot.status !== 'fulfilled') return s
+    return { ...s, price: snapshot.value.price, currency: snapshot.value.currency, isin: s.isin ?? snapshot.value.isin }
+  })
 }

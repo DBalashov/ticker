@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -19,12 +19,23 @@ const input = ref<string | SymbolSuggestion>('')
 const suggestions = ref<SymbolSuggestion[]>([])
 const adding = ref(false)
 const error = ref<string | null>(null)
+/** Колонку ISIN показываем, только если источник данных её вернул хотя бы для одной подсказки */
+const hasIsin = computed(() => suggestions.value.some((s) => s.isin))
 
 let searchSeq = 0
 async function onComplete(e: AutoCompleteCompleteEvent) {
   const seq = ++searchSeq
   const result = await searchSymbols(e.query)
   if (seq === searchSeq) suggestions.value = result
+}
+
+const price = (value: number | undefined, currency: string | undefined) => {
+  if (value == null) return ''
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency ?? 'USD' }).format(value)
+  } catch {
+    return value.toFixed(2)
+  }
 }
 
 async function addSymbol(symbol: string) {
@@ -67,8 +78,12 @@ function onSubmit() {
           <template #option="{ option }: { option: SymbolSuggestion }">
             <div class="suggestion">
               <span class="suggestion__symbol">{{ option.symbol }}</span>
-              <span class="suggestion__name">{{ option.name }}</span>
-              <span v-if="option.exchange" class="suggestion__exch">{{ option.exchange }}</span>
+              <span class="suggestion__name">
+                {{ option.name }}
+                <span v-if="option.exchange" class="suggestion__exch">{{ option.exchange }}</span>
+              </span>
+              <span class="suggestion__price">{{ price(option.price, option.currency) }}</span>
+              <span v-if="hasIsin" class="suggestion__isin">{{ option.isin }}</span>
             </div>
           </template>
         </AutoComplete>
@@ -152,6 +167,7 @@ function onSubmit() {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
+  width: 100%;
   min-width: 0;
 }
 .suggestion__symbol {
@@ -168,6 +184,20 @@ function onSubmit() {
 }
 .suggestion__exch {
   font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+}
+.suggestion__price {
+  flex-shrink: 0;
+  min-width: 4rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.suggestion__isin {
+  flex-shrink: 0;
+  min-width: 7rem;
+  text-align: right;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   color: var(--p-text-muted-color);
 }
 .period {

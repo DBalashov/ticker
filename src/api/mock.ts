@@ -26,9 +26,14 @@ function rng(seed: number): () => number {
   }
 }
 
+/** Детерминированная «текущая» цена тикера: 20 … 500, зависит только от символа */
+function basePrice(symbol: string): number {
+  return 20 + (hash(symbol) % 48000) / 100
+}
+
 export function generateMock(symbol: string, period: PeriodKey): TickerData {
   const { count, stepMs } = MOCK_POINTS[period]
-  const base = 20 + (hash(symbol) % 48000) / 100 // 20 … 500
+  const base = basePrice(symbol)
   const rand = rng(hash(symbol + period))
   const volatility = period === '1D' || period === '5D' ? 0.003 : period === '5Y' ? 0.03 : 0.012
 
@@ -77,5 +82,7 @@ const POPULAR: SymbolSuggestion[] = [
 /** Локальные подсказки — запасной вариант, когда поиск источника недоступен. */
 export function searchPopular(query: string): SymbolSuggestion[] {
   const q = query.toLowerCase()
-  return POPULAR.filter((s) => s.symbol.toLowerCase().startsWith(q) || s.name.toLowerCase().includes(q)).slice(0, 8)
+  return POPULAR.filter((s) => s.symbol.toLowerCase().startsWith(q) || s.name.toLowerCase().includes(q))
+    .slice(0, 8)
+    .map((s) => ({ ...s, price: Math.round(basePrice(s.symbol) * 100) / 100, currency: 'USD' }))
 }

@@ -18,6 +18,8 @@ export interface TickerData {
   points: PricePoint[]
   /** live — реальные котировки, demo — сгенерированные */
   source: 'live' | 'demo'
+  /** ISIN — указывается, только если источник данных его предоставляет */
+  isin?: string
 }
 
 export interface TickerRow {
@@ -31,9 +33,14 @@ export interface SymbolSuggestion {
   symbol: string
   name: string
   exchange?: string
+  /** Текущая цена — подгружается отдельно, т.к. поиск Yahoo её не возвращает */
+  price?: number
+  currency?: string
+  /** ISIN — указывается, только если источник данных его предоставляет */
+  isin?: string
 }
 
-export type TagColor = 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'purple' | 'pink'
+export type TagColor = 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'purple' | 'pink' | 'black'
 
 export interface TagItem {
   id: string

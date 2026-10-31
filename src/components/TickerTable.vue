@@ -38,6 +38,19 @@ function confirmRemoveTag(event: Event, symbol: string, tag: TagItem) {
   })
 }
 
+function confirmRemove(event: Event, symbol: string) {
+  confirm.require({
+    target: event.currentTarget as HTMLElement,
+    message: `Удалить тикер «${symbol}»?`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: 'Удалить',
+    rejectLabel: 'Отмена',
+    acceptProps: { severity: 'danger', size: 'small' },
+    rejectProps: { severity: 'secondary', text: true, size: 'small' },
+    accept: () => emit('remove', symbol),
+  })
+}
+
 const tagPopover = ref<InstanceType<typeof Popover>>()
 const editingSymbol = ref<string | null>(null)
 const newTagLabel = ref('')
@@ -61,6 +74,7 @@ function submitTag() {
 interface FlatRow {
   symbol: string
   name: string
+  isin: string | null
   currency: string
   price: number | null
   change: number | null
@@ -74,13 +88,25 @@ const items = computed<FlatRow[]>(() =>
   props.rows.map((row) => {
     const d = row.data
     if (!d) {
-      return { symbol: row.symbol, name: '', currency: 'USD', price: null, change: null, changePct: null, low: null, high: null, row }
+      return {
+        symbol: row.symbol,
+        name: '',
+        isin: null,
+        currency: 'USD',
+        price: null,
+        change: null,
+        changePct: null,
+        low: null,
+        high: null,
+        row,
+      }
     }
     const closes = d.points.map((p) => p.c)
     const change = d.price - d.baseline
     return {
       symbol: d.symbol,
       name: d.name,
+      isin: d.isin ?? null,
       currency: d.currency,
       price: d.price,
       change,
@@ -126,7 +152,9 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
         <div class="symbol-row">
           <div class="symbol">
             <span class="symbol__code">{{ data.symbol }}</span>
-            <span v-if="data.name && data.name !== data.symbol" class="symbol__name">{{ data.name }}</span>
+            <span v-if="data.name && data.name !== data.symbol" class="symbol__name"
+              >{{ data.name }}<template v-if="data.isin"> ({{ data.isin }})</template></span
+            >
           </div>
           <div class="tags">
             <Tag
@@ -196,7 +224,7 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
           rounded
           size="small"
           :aria-label="`Удалить ${data.symbol}`"
-          @click="emit('remove', data.symbol)"
+          @click="confirmRemove($event, data.symbol)"
         />
       </template>
     </Column>
@@ -250,6 +278,10 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
 </template>
 
 <style scoped>
+.ticker-table {
+  /* Вдвое меньше вертикальный паддинг строк (0.75rem -> 0.375rem), горизонтальный не трогаем */
+  --p-datatable-body-cell-padding: 0.375rem 1rem;
+}
 .symbol-row {
   display: flex;
   align-items: center;
@@ -322,6 +354,9 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
   cursor: pointer;
   padding: 0;
 }
+.tag-editor__swatch.tag-black {
+  box-shadow: inset 0 0 0 1px var(--p-content-border-color);
+}
 .tag-editor__swatch.is-selected {
   border-color: var(--p-text-color);
 }
@@ -363,6 +398,10 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
 }
 .tag-pink {
   background: #ec4899 !important;
+  color: #fff !important;
+}
+.tag-black {
+  background: #18181b !important;
   color: #fff !important;
 }
 .price {
