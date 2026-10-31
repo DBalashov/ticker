@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import SelectButton from 'primevue/selectbutton'
+import Tag from 'primevue/tag'
+import TickerTable from '@/components/TickerTable.vue'
+import { PERIODS, searchSymbols } from '@/api/marketData'
+import { useDarkMode } from '@/composables/useDarkMode'
+import { useWatchlist } from '@/composables/useWatchlist'
+import type { SymbolSuggestion } from '@/types'
+
+const { period, list, isDemo, isLoading, add, remove, refresh } = useWatchlist()
+const { isDark, toggle } = useDarkMode()
+
+const periodOptions = PERIODS
+const input = ref<string | SymbolSuggestion>('')
+const suggestions = ref<SymbolSuggestion[]>([])
+const adding = ref(false)
+const error = ref<string | null>(null)
+
+let searchSeq = 0
+async function onComplete(e: AutoCompleteCompleteEvent) {
+  const seq = ++searchSeq
+  const result = await searchSymbols(e.query)
+  if (seq === searchSeq) suggestions.value = result
+}
+
+async function addSymbol(symbol: string) {
+  adding.value = true
+  error.value = await add(symbol)
+  adding.value = false
+  if (!error.value) input.value = ''
+}
+
+function onSubmit() {
+  const symbol = typeof input.value === 'string' ? input.value : input.value.symbol
+  if (symbol.trim()) void addSymbol(symbol)
+}
+</script>
+
+<template>
+  <main class="app">
+    <header class="app__header">
+      <h1>Ticker</h1>
+      <Tag
+        v-if="isDemo"
+        value="Демо-данные"
+        severity="warn"
+        title="Live-котировки недоступны, показаны сгенерированные данные"
+      />
+      <span class="spacer" />
+      <Button
+        icon="pi pi-refresh"
+        severity="secondary"
+        text
+        rounded
+        :loading="isLoading"
+        aria-label="Обновить"
+        @click="refresh()"
+      />
+      <Button
+        :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
+        severity="secondary"
+        text
+        rounded
+        aria-label="Переключить тему"
+        @click="toggle"
+      />
+    </header>
+
+    <section class="toolbar">
+      <form class="add" @submit.prevent="onSubmit">
+        <AutoComplete
+          v-model="input"
+          :suggestions="suggestions"
+          option-label="symbol"
+          placeholder="Тикер или название, например AAPL"
+          input-class="add__input"
+          class="add__autocomplete"
+          :min-length="1"
+          aria-label="Тикер"
+          @complete="onComplete"
+          @item-select="addSymbol($event.value.symbol)"
+        >
+          <template #option="{ option }: { option: SymbolSuggestion }">
+            <div class="suggestion">
+              <span class="suggestion__symbol">{{ option.symbol }}</span>
+              <span class="suggestion__name">{{ option.name }}</span>
+              <span v-if="option.exchange" class="suggestion__exch">{{ option.exchange }}</span>
+            </div>
+          </template>
+        </AutoComplete>
+        <Button type="submit" icon="pi pi-plus" label="Добавить" :loading="adding" />
+      </form>
+      <div class="period">
+        <SelectButton v-model="period" :options="periodOptions" :allow-empty="false" aria-label="Период" />
+      </div>
+    </section>
+
+    <Message v-if="error" severity="error" closable class="mb" @close="error = null">{{ error }}</Message>
+
+    <TickerTable :rows="list" :period="period" @remove="remove" />
+  </main>
+</template>
+
+<style scoped>
+.app {
+  padding: 1rem;
+}
+.app__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.app__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.spacer {
+  flex: 1;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.add {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+.add__autocomplete {
+  flex: 1;
+  min-width: 0;
+}
+.add :deep(.add__input) {
+  width: 100%;
+  text-transform: uppercase;
+}
+.add :deep(.add__input::placeholder) {
+  text-transform: none;
+}
+.suggestion {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.suggestion__symbol {
+  font-weight: 700;
+  min-width: 4rem;
+}
+.suggestion__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--p-text-muted-color);
+}
+.suggestion__exch {
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+}
+.period {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.mb {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 767px) {
+  .app {
+    padding: 0.75rem;
+  }
+  .add {
+    max-width: none;
+  }
+  .period {
+    flex: 1 1 100%;
+  }
+  .period :deep(.p-selectbutton) {
+    display: flex;
+  }
+  .period :deep(.p-togglebutton) {
+    flex: 1;
+    padding-inline: 0.4rem;
+  }
+}
+</style>
