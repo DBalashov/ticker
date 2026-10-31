@@ -5,15 +5,58 @@ import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Skeleton from 'primevue/skeleton'
+import Popover from 'primevue/popover'
+import InputText from 'primevue/inputtext'
+import ConfirmPopup from 'primevue/confirmpopup'
+import { useConfirm } from 'primevue/useconfirm'
 import PriceChart from './PriceChart.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import type { PeriodKey, TickerRow } from '@/types'
+import { TAG_COLORS } from '@/tagColors'
+import type { PeriodKey, TagColor, TagItem, TickerRow } from '@/types'
 
-const props = defineProps<{ rows: TickerRow[]; period: PeriodKey }>()
-const emit = defineEmits<{ remove: [symbol: string] }>()
+const props = defineProps<{ rows: TickerRow[]; period: PeriodKey; tags: Record<string, TagItem[]> }>()
+const emit = defineEmits<{
+  remove: [symbol: string]
+  'add-tag': [symbol: string, label: string, color: TagColor]
+  'remove-tag': [symbol: string, id: string]
+}>()
 
 const isMobile = useMediaQuery('(max-width: 767px)')
 const expandedRows = ref<Record<string, boolean>>({})
+const confirm = useConfirm()
+
+function confirmRemoveTag(event: Event, symbol: string, tag: TagItem) {
+  confirm.require({
+    target: event.currentTarget as HTMLElement,
+    message: `Удалить тег «${tag.label}»?`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: 'Удалить',
+    rejectLabel: 'Отмена',
+    acceptProps: { severity: 'danger', size: 'small' },
+    rejectProps: { severity: 'secondary', text: true, size: 'small' },
+    accept: () => emit('remove-tag', symbol, tag.id),
+  })
+}
+
+const tagPopover = ref<InstanceType<typeof Popover>>()
+const editingSymbol = ref<string | null>(null)
+const newTagLabel = ref('')
+const newTagColor = ref<TagColor>(TAG_COLORS[0].key)
+
+function openTagEditor(event: Event, symbol: string) {
+  editingSymbol.value = symbol
+  newTagLabel.value = ''
+  newTagColor.value = TAG_COLORS[0].key
+  tagPopover.value?.toggle(event)
+}
+
+function submitTag() {
+  const label = newTagLabel.value.trim()
+  if (!editingSymbol.value || !label) return
+  emit('add-tag', editingSymbol.value, label, newTagColor.value)
+  newTagLabel.value = ''
+  tagPopover.value?.hide()
+}
 
 interface FlatRow {
   symbol: string
@@ -80,9 +123,29 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
     <!-- width: 100% — колонка забирает всё свободное место, поэтому «Цена» и «Изм.» не растут выше своих max-width -->
     <Column field="symbol" header="Тикер" sortable style="width: 100%">
       <template #body="{ data }: { data: FlatRow }">
-        <div class="symbol">
-          <span class="symbol__code">{{ data.symbol }}</span>
-          <span v-if="data.name && data.name !== data.symbol" class="symbol__name">{{ data.name }}</span>
+        <div class="symbol-row">
+          <div class="symbol">
+            <span class="symbol__code">{{ data.symbol }}</span>
+            <span v-if="data.name && data.name !== data.symbol" class="symbol__name">{{ data.name }}</span>
+          </div>
+          <div class="tags">
+            <Tag
+              v-for="t in props.tags[data.symbol] ?? []"
+              :key="t.id"
+              :value="t.label"
+              :class="['tag-pill', `tag-${t.color}`]"
+              title="Нажмите, чтобы удалить"
+              @click="confirmRemoveTag($event, data.symbol, t)"
+            />
+            <button
+              type="button"
+              class="tag-add"
+              :aria-label="`Добавить тег для ${data.symbol}`"
+              @click="openTagEditor($event, data.symbol)"
+            >
+              <i class="pi pi-plus" />
+            </button>
+          </div>
         </div>
       </template>
     </Column>
@@ -95,7 +158,7 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
       </template>
     </Column>
 
-    <Column field="changePct" :header="`Изм. за ${period}`" sortable class="num" style="max-width: 14em">
+    <Column field="changePct" :header="`за ${period}`" sortable class="num" style="max-width: 14em">
       <template #body="{ data }: { data: FlatRow }">
         <Skeleton v-if="data.changePct === null && data.row.loading" width="4rem" class="ml-auto" />
         <span v-else-if="data.changePct === null">—</span>
@@ -126,6 +189,7 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
     <Column style="width: 3.5rem">
       <template #body="{ data }: { data: FlatRow }">
         <Button
+          class="row-delete"
           icon="pi pi-trash"
           severity="secondary"
           text
@@ -160,13 +224,44 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
       <div v-else class="empty">{{ data.row.error ?? 'Загрузка…' }}</div>
     </template>
   </DataTable>
+
+  <Popover ref="tagPopover">
+    <div class="tag-editor">
+      <div class="tag-editor__swatches">
+        <button
+          v-for="c in TAG_COLORS"
+          :key="c.key"
+          type="button"
+          class="tag-editor__swatch"
+          :class="[`tag-${c.key}`, { 'is-selected': newTagColor === c.key }]"
+          :aria-label="c.label"
+          :title="c.label"
+          @click="newTagColor = c.key"
+        />
+      </div>
+      <form class="tag-editor__form" @submit.prevent="submitTag">
+        <InputText v-model="newTagLabel" placeholder="Название тега" class="tag-editor__input" autofocus />
+        <Button type="submit" icon="pi pi-check" size="small" :disabled="!newTagLabel.trim()" aria-label="Добавить тег" />
+      </form>
+    </div>
+  </Popover>
+
+  <ConfirmPopup />
 </template>
 
 <style scoped>
+.symbol-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
 .symbol {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex-shrink: 0;
 }
 .symbol__code {
   font-weight: 700;
@@ -178,6 +273,97 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.tag-pill {
+  cursor: pointer;
+  border: none;
+}
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  border: 1px dashed var(--p-content-border-color);
+  background: transparent;
+  color: var(--p-text-muted-color);
+  font-size: 0.7rem;
+  cursor: pointer;
+  padding: 0;
+}
+.tag-add:hover {
+  background: var(--p-content-hover-background);
+}
+.tag-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 14rem;
+}
+.tag-editor__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.tag-editor__swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.tag-editor__swatch.is-selected {
+  border-color: var(--p-text-color);
+}
+.tag-editor__form {
+  display: flex;
+  gap: 0.5rem;
+}
+.tag-editor__input {
+  flex: 1;
+  min-width: 0;
+}
+.tag-red {
+  background: #ef4444 !important;
+  color: #fff !important;
+}
+.tag-orange {
+  background: #f97316 !important;
+  color: #fff !important;
+}
+.tag-amber {
+  background: #eab308 !important;
+  color: #422006 !important;
+}
+.tag-green {
+  background: #22c55e !important;
+  color: #fff !important;
+}
+.tag-teal {
+  background: #14b8a6 !important;
+  color: #fff !important;
+}
+.tag-blue {
+  background: #3b82f6 !important;
+  color: #fff !important;
+}
+.tag-purple {
+  background: #a855f7 !important;
+  color: #fff !important;
+}
+.tag-pink {
+  background: #ec4899 !important;
+  color: #fff !important;
 }
 .price {
   font-variant-numeric: tabular-nums;
@@ -248,5 +434,18 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
 .ticker-table th.num .p-datatable-column-header-content {
   text-align: right;
   justify-content: flex-end;
+}
+
+/* Кнопки добавления тега и удаления тикера — только при наведении на строку (видны и при фокусе — для клавиатуры) */
+.ticker-table .p-datatable-tbody > tr .tag-add,
+.ticker-table .p-datatable-tbody > tr .row-delete {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ticker-table .p-datatable-tbody > tr:hover .tag-add,
+.ticker-table .p-datatable-tbody > tr:hover .row-delete,
+.ticker-table .p-datatable-tbody > tr:focus-within .tag-add,
+.ticker-table .p-datatable-tbody > tr:focus-within .row-delete {
+  opacity: 1;
 }
 </style>

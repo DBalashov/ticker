@@ -11,7 +11,7 @@ import { useDarkMode } from '@/composables/useDarkMode'
 import { useWatchlist } from '@/composables/useWatchlist'
 import type { SymbolSuggestion } from '@/types'
 
-const { period, list, isDemo, isLoading, add, remove, refresh } = useWatchlist()
+const { period, list, tags, isDemo, isLoading, add, remove, addTag, removeTag, refresh } = useWatchlist()
 const { isDark, toggle } = useDarkMode()
 
 const periodOptions = PERIODS
@@ -50,27 +50,7 @@ function onSubmit() {
         severity="warn"
         title="Live-котировки недоступны, показаны сгенерированные данные"
       />
-      <span class="spacer" />
-      <Button
-        icon="pi pi-refresh"
-        severity="secondary"
-        text
-        rounded
-        :loading="isLoading"
-        aria-label="Обновить"
-        @click="refresh()"
-      />
-      <Button
-        :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
-        severity="secondary"
-        text
-        rounded
-        aria-label="Переключить тему"
-        @click="toggle"
-      />
-    </header>
 
-    <section class="toolbar">
       <form class="add" @submit.prevent="onSubmit">
         <AutoComplete
           v-model="input"
@@ -94,14 +74,42 @@ function onSubmit() {
         </AutoComplete>
         <Button type="submit" icon="pi pi-plus" label="Добавить" :loading="adding" />
       </form>
+      <span class="spacer" />
       <div class="period">
         <SelectButton v-model="period" :options="periodOptions" :allow-empty="false" aria-label="Период" />
       </div>
-    </section>
+
+      <Button
+        class="header-action"
+        icon="pi pi-refresh"
+        severity="secondary"
+        text
+        rounded
+        :loading="isLoading"
+        aria-label="Обновить"
+        @click="refresh()"
+      />
+      <Button
+        class="header-action"
+        :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
+        severity="secondary"
+        text
+        rounded
+        aria-label="Переключить тему"
+        @click="toggle"
+      />
+    </header>
 
     <Message v-if="error" severity="error" closable class="mb" @close="error = null">{{ error }}</Message>
 
-    <TickerTable :rows="list" :period="period" @remove="remove" />
+    <TickerTable
+      :rows="list"
+      :period="period"
+      :tags="tags"
+      @remove="remove"
+      @add-tag="addTag"
+      @remove-tag="removeTag"
+    />
   </main>
 </template>
 
@@ -122,13 +130,6 @@ function onSubmit() {
 }
 .spacer {
   flex: 1;
-}
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
 }
 .add {
   display: flex;
@@ -181,10 +182,22 @@ function onSubmit() {
   .app {
     padding: 0.75rem;
   }
+  .app__header h1 {
+    order: 1;
+  }
+  .spacer {
+    order: 2;
+  }
+  .header-action {
+    order: 3;
+  }
   .add {
+    order: 4;
+    flex: 1 1 100%;
     max-width: none;
   }
   .period {
+    order: 5;
     flex: 1 1 100%;
   }
   .period :deep(.p-selectbutton) {

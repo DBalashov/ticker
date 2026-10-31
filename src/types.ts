@@ -32,3 +32,11 @@ export interface SymbolSuggestion {
   name: string
   exchange?: string
 }
+
+export type TagColor = 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'purple' | 'pink'
+
+export interface TagItem {
+  id: string
+  label: string
+  color: TagColor
+}
