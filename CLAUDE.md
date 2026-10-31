@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev         # Vite dev server (http://localhost:5173), проксирует /api/yahoo -> Yahoo Finance
 npm run build       # vue-tsc -b && vite build
 npm run typecheck   # vue-tsc -b --noEmit
-npm run deploy      # build + wrangler pages deploy dist --branch=main (нужен `wrangler login` или CLOUDFLARE_API_TOKEN)
+npm run deploy      # build + wrangler pages deploy dist --branch=production (нужен `wrangler login` или CLOUDFLARE_API_TOKEN)
 ```
 
 Тестов и линтера в проекте нет.
@@ -17,7 +17,7 @@ npm run deploy      # build + wrangler pages deploy dist --branch=main (нуже
 
 `wrangler.toml` задаёт `pages_build_output_dir = "dist"`. Прод-прокси к Yahoo Finance — Cloudflare Pages Function `functions/api/yahoo/[[path]].ts` (маршрут `/api/yahoo/*`, зеркалит dev-прокси из `vite.config.ts`), поэтому `VITE_YAHOO_BASE` в проде можно не задавать — работает тот же относительный `/api/yahoo`. Локально функцию можно проверить через `npx wrangler pages dev dist`. Типы для functions — отдельный `tsconfig.functions.json` (`@cloudflare/workers-types`), подключён ссылкой в корневом `tsconfig.json`, поэтому покрывается `npm run typecheck`.
 
-`wrangler pages deploy` помечает деплой как production, только если указанная ветка совпадает с production-веткой проекта в Cloudflare (по умолчанию `main`). `npm run deploy` передаёт `--branch=main` явно, поэтому деплой всегда идёт в production независимо от текущей git-ветки/состояния репозитория при запуске.
+`wrangler pages deploy` помечает деплой как production, только если указанная ветка совпадает с production-веткой проекта в Cloudflare. Для этого проекта (direct upload, без Git-интеграции) production-веткой зафиксирована `production` — так её назвал wrangler при самом первом деплое, ещё до того как в репозитории появился git (ветка `main` в Cloudflare никак не связана с локальной git-веткой этого репозитория и считается обычной preview-веткой). `npm run deploy` передаёт `--branch=production` явно, поэтому деплой всегда идёт в production. Если production-ветка в настройках Cloudflare Pages когда-нибудь изменится — обновить флаг здесь и в `package.json`.
 
 ## Stack
 
