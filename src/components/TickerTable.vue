@@ -207,7 +207,7 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
       </template>
     </Column>
 
-    <Column field="amount" header="Сумма" sortable class="num" style="max-width: 19.2em">
+    <Column field="amount" header="Сумма" sortable class="num" style="max-width: 23.04em">
       <template #body="{ data }: { data: FlatRow }">
         <Skeleton v-if="data.quantity != null && data.price === null && data.row.loading" width="5rem" class="ml-auto" />
         <span v-else-if="data.amount != null" class="price">{{ money(data.amount, data.currency) }}</span>
