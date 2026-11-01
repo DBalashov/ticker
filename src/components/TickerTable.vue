@@ -7,6 +7,7 @@ import Tag from 'primevue/tag'
 import Skeleton from 'primevue/skeleton'
 import Popover from 'primevue/popover'
 import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
 import ConfirmPopup from 'primevue/confirmpopup'
 import { useConfirm } from 'primevue/useconfirm'
 import PriceChart from './PriceChart.vue'
@@ -14,11 +15,17 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import { TAG_COLORS } from '@/tagColors'
 import type { PeriodKey, TagColor, TagItem, TickerRow } from '@/types'
 
-const props = defineProps<{ rows: TickerRow[]; period: PeriodKey; tags: Record<string, TagItem[]> }>()
+const props = defineProps<{
+  rows: TickerRow[]
+  period: PeriodKey
+  tags: Record<string, TagItem[]>
+  quantities: Record<string, number>
+}>()
 const emit = defineEmits<{
   remove: [symbol: string]
   'add-tag': [symbol: string, label: string, color: TagColor]
   'remove-tag': [symbol: string, id: string]
+  'set-quantity': [symbol: string, value: number | null]
 }>()
 
 const isMobile = useMediaQuery('(max-width: 767px)')
@@ -81,12 +88,15 @@ interface FlatRow {
   changePct: number | null
   low: number | null
   high: number | null
+  quantity: number | null
+  amount: number | null
   row: TickerRow
 }
 
 const items = computed<FlatRow[]>(() =>
   props.rows.map((row) => {
     const d = row.data
+    const quantity = props.quantities[row.symbol] ?? null
     if (!d) {
       return {
         symbol: row.symbol,
@@ -98,6 +108,8 @@ const items = computed<FlatRow[]>(() =>
         changePct: null,
         low: null,
         high: null,
+        quantity,
+        amount: null,
         row,
       }
     }
@@ -113,6 +125,8 @@ const items = computed<FlatRow[]>(() =>
       changePct: d.baseline ? (change / d.baseline) * 100 : 0,
       low: Math.min(...closes),
       high: Math.max(...closes),
+      quantity,
+      amount: quantity != null ? Math.round(d.price * quantity * 100) / 100 : null,
       row,
     }
   }),
@@ -178,7 +192,29 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
       </template>
     </Column>
 
-    <Column field="price" header="Цена" sortable class="num" style="max-width: 16em">
+    <Column field="quantity" header="Количество" class="num" style="max-width: 9.6em">
+      <template #body="{ data }: { data: FlatRow }">
+        <InputNumber
+          :model-value="props.quantities[data.symbol] ?? null"
+          mode="decimal"
+          :min-fraction-digits="0"
+          :max-fraction-digits="4"
+          :use-grouping="false"
+          input-class="qty-input"
+          :aria-label="`Количество акций ${data.symbol}`"
+          @update:model-value="(v) => emit('set-quantity', data.symbol, (v as number | null))"
+        />
+      </template>
+    </Column>
+
+    <Column field="amount" header="Сумма" sortable class="num" style="max-width: 19.2em">
+      <template #body="{ data }: { data: FlatRow }">
+        <Skeleton v-if="data.quantity != null && data.price === null && data.row.loading" width="5rem" class="ml-auto" />
+        <span v-else-if="data.amount != null" class="price">{{ money(data.amount, data.currency) }}</span>
+      </template>
+    </Column>
+
+    <Column field="price" header="Цена" sortable class="num price-col" style="max-width: 16em">
       <template #body="{ data }: { data: FlatRow }">
         <Skeleton v-if="data.price === null && data.row.loading" width="5rem" class="ml-auto" />
         <Tag v-else-if="data.price === null" value="Ошибка" severity="danger" :title="data.row.error" />
@@ -408,6 +444,15 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+:deep(.p-inputnumber) {
+  width: 100%;
+  min-width: 0;
+}
+:deep(.qty-input) {
+  width: 100%;
+  min-width: 0;
+  text-align: right;
+}
 .change {
   display: inline-flex;
   flex-direction: column;
@@ -473,6 +518,11 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
 .ticker-table th.num .p-datatable-column-header-content {
   text-align: right;
   justify-content: flex-end;
+}
+
+/* Вертикальный разделитель перед колонкой «Цена» */
+.ticker-table .price-col {
+  border-left: 1px solid var(--p-content-border-color);
 }
 
 /* Кнопки добавления тега и удаления тикера — только при наведении на строку (видны и при фокусе — для клавиатуры) */

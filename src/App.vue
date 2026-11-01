@@ -11,7 +11,8 @@ import { useDarkMode } from '@/composables/useDarkMode'
 import { useWatchlist } from '@/composables/useWatchlist'
 import type { SymbolSuggestion } from '@/types'
 
-const { period, list, tags, isDemo, isLoading, add, remove, addTag, removeTag, refresh } = useWatchlist()
+const { period, list, tags, quantities, isDemo, isLoading, add, remove, addTag, removeTag, setQuantity, refresh } =
+  useWatchlist()
 const { isDark, toggle } = useDarkMode()
 
 const periodOptions = PERIODS
@@ -121,9 +122,11 @@ function onSubmit() {
       :rows="list"
       :period="period"
       :tags="tags"
+      :quantities="quantities"
       @remove="remove"
       @add-tag="addTag"
       @remove-tag="removeTag"
+      @set-quantity="setQuantity"
     />
   </main>
 </template>
