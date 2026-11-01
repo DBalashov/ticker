@@ -9,9 +9,11 @@ import Popover from 'primevue/popover'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import ConfirmPopup from 'primevue/confirmpopup'
+import Chart from 'primevue/chart'
 import { useConfirm } from 'primevue/useconfirm'
 import PriceChart from './PriceChart.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useDarkMode } from '@/composables/useDarkMode'
 import { TAG_COLORS } from '@/tagColors'
 import type { PeriodKey, TagColor, TagItem, TickerRow } from '@/types'
 
@@ -20,6 +22,8 @@ const props = defineProps<{
   period: PeriodKey
   tags: Record<string, TagItem[]>
   quantities: Record<string, number>
+  /** Курс евро за доллар (€/$); пересчёт долларовых сумм включается, только если он задан */
+  eurRate: number | null
 }>()
 const emit = defineEmits<{
   remove: [symbol: string]
@@ -90,7 +94,15 @@ interface FlatRow {
   high: number | null
   quantity: number | null
   amount: number | null
+  /** Сумма в евро (amount, пересчитанный по eurRate для долларовых тикеров) — есть только когда задан курс */
+  amountEur: number | null
   row: TickerRow
+}
+
+/** amount (в исходной валюте тикера), пересчитанный в евро: доллары — по курсу, остальные валюты — как есть */
+function toEur(price: number, quantity: number, currency: string, eurRate: number): number {
+  const native = price * quantity
+  return Math.round((currency === 'USD' ? native * eurRate : native) * 100) / 100
 }
 
 const items = computed<FlatRow[]>(() =>
@@ -110,6 +122,7 @@ const items = computed<FlatRow[]>(() =>
         high: null,
         quantity,
         amount: null,
+        amountEur: null,
         row,
       }
     }
@@ -127,10 +140,60 @@ const items = computed<FlatRow[]>(() =>
       high: Math.max(...closes),
       quantity,
       amount: quantity != null ? Math.round(d.price * quantity * 100) / 100 : null,
+      amountEur:
+        quantity != null && props.eurRate != null ? toEur(d.price, quantity, d.currency, props.eurRate) : null,
       row,
     }
   }),
 )
+
+const totalAmountEur = computed(() => {
+  const withAmount = items.value.filter((it) => it.amountEur != null)
+  if (!withAmount.length) return null
+  return Math.round(withAmount.reduce((sum, it) => sum + (it.amountEur ?? 0), 0) * 100) / 100
+})
+
+const pieItems = computed(() => items.value.filter((it) => it.amountEur != null && it.amountEur > 0))
+
+const { isDark } = useDarkMode()
+/** Цвета Chart.js не наследуются из CSS, берём их из токенов PrimeVue (пересчитывается при смене темы) */
+const pieThemeColors = computed(() => {
+  void isDark.value
+  const css = getComputedStyle(document.documentElement)
+  return {
+    text: css.getPropertyValue('--p-text-color').trim() || '#1e293b',
+    border: css.getPropertyValue('--p-content-background').trim() || '#ffffff',
+  }
+})
+
+const PIE_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#a855f7', '#ec4899', '#18181b']
+
+const pieData = computed(() => ({
+  labels: pieItems.value.map((it) => it.symbol),
+  datasets: [
+    {
+      data: pieItems.value.map((it) => it.amountEur as number),
+      backgroundColor: pieItems.value.map((_, i) => PIE_COLORS[i % PIE_COLORS.length]),
+      borderColor: pieThemeColors.value.border,
+      borderWidth: 2,
+    },
+  ],
+}))
+
+const pieOptions = computed(() => ({
+  animation: false,
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { position: 'right' as const, labels: { color: pieThemeColors.value.text } },
+    tooltip: {
+      callbacks: {
+        label: (ctx: { label?: string; parsed: number }) =>
+          `${ctx.label}: ${money(ctx.parsed, 'EUR')}`,
+      },
+    },
+  },
+}))
 
 const money = (value: number, currency: string) => {
   try {
@@ -211,6 +274,9 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
       <template #body="{ data }: { data: FlatRow }">
         <Skeleton v-if="data.quantity != null && data.price === null && data.row.loading" width="5rem" class="ml-auto" />
         <span v-else-if="data.amount != null" class="price">{{ money(data.amount, data.currency) }}</span>
+      </template>
+      <template v-if="totalAmountEur != null" #footer>
+        <span class="price">{{ money(totalAmountEur, 'EUR') }}</span>
       </template>
     </Column>
 
@@ -311,6 +377,12 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
   </Popover>
 
   <ConfirmPopup />
+
+  <div v-if="pieItems.length" class="portfolio-pie">
+    <div class="portfolio-pie__chart">
+      <Chart type="pie" :data="pieData" :options="pieOptions" class="portfolio-pie__canvas" />
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -500,6 +572,18 @@ const severity = (n: number) => (n >= 0 ? 'success' : 'danger')
   padding: 1.5rem;
   text-align: center;
   color: var(--p-text-muted-color);
+}
+.portfolio-pie {
+  padding-top: 0.4em;
+}
+.portfolio-pie__chart {
+  height: 40rem;
+  max-width: 56rem;
+  margin: 0 auto;
+}
+.portfolio-pie__canvas {
+  width: 100%;
+  height: 100%;
 }
 
 @media (max-width: 767px) {

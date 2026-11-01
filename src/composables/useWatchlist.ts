@@ -7,6 +7,7 @@ const SYMBOLS_KEY = 'ticker:symbols'
 const PERIOD_KEY = 'ticker:period'
 const TAGS_KEY = 'ticker:tags'
 const QUANTITIES_KEY = 'ticker:quantities'
+const EUR_RATE_KEY = 'ticker:eurRate'
 const DEFAULT_SYMBOLS = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA']
 const REFRESH_MS = 60_000
 
@@ -51,10 +52,14 @@ const isQuantityMap = (v: unknown): v is Record<string, number> =>
   !Array.isArray(v) &&
   Object.values(v as Record<string, unknown>).every((n) => typeof n === 'number' && Number.isFinite(n))
 
+const isNumberOrNull = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v))
+
 const symbols = ref<string[]>(read(SYMBOLS_KEY, DEFAULT_SYMBOLS, isStringArray))
 const period = ref<PeriodKey>(read(PERIOD_KEY, '1M', isPeriod))
 const tags = ref<Record<string, TagItem[]>>(read(TAGS_KEY, {}, isTagMap))
 const quantities = ref<Record<string, number>>(read(QUANTITIES_KEY, {}, isQuantityMap))
+/** Курс евро за доллар (€/$) — используется для пересчёта долларовых сумм в евро */
+const eurRate = ref<number | null>(read(EUR_RATE_KEY, null, isNumberOrNull))
 const rows = ref<Record<string, TickerRow>>({})
 
 /** Создаёт строку и возвращает её реактивный прокси (не сырой объект — иначе изменения не отслеживаются). */
@@ -99,6 +104,7 @@ export function useWatchlist() {
     })
     watch(tags, (v) => write(TAGS_KEY, v), { deep: true })
     watch(quantities, (v) => write(QUANTITIES_KEY, v), { deep: true })
+    watch(eurRate, (v) => write(EUR_RATE_KEY, v))
     setInterval(() => {
       if (!document.hidden) void loadAll()
     }, REFRESH_MS)
@@ -156,5 +162,19 @@ export function useWatchlist() {
     tags.value[symbol] = list.filter((t) => t.id !== id)
   }
 
-  return { period, list, tags, quantities, isDemo, isLoading, add, remove, addTag, removeTag, setQuantity, refresh: loadAll }
+  return {
+    period,
+    list,
+    tags,
+    quantities,
+    eurRate,
+    isDemo,
+    isLoading,
+    add,
+    remove,
+    addTag,
+    removeTag,
+    setQuantity,
+    refresh: loadAll,
+  }
 }

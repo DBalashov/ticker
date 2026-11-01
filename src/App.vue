@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import Button from 'primevue/button'
+import InputNumber from 'primevue/inputnumber'
 import Message from 'primevue/message'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
@@ -11,8 +12,21 @@ import { useDarkMode } from '@/composables/useDarkMode'
 import { useWatchlist } from '@/composables/useWatchlist'
 import type { SymbolSuggestion } from '@/types'
 
-const { period, list, tags, quantities, isDemo, isLoading, add, remove, addTag, removeTag, setQuantity, refresh } =
-  useWatchlist()
+const {
+  period,
+  list,
+  tags,
+  quantities,
+  eurRate,
+  isDemo,
+  isLoading,
+  add,
+  remove,
+  addTag,
+  removeTag,
+  setQuantity,
+  refresh,
+} = useWatchlist()
 const { isDark, toggle } = useDarkMode()
 
 const periodOptions = PERIODS
@@ -91,6 +105,16 @@ function onSubmit() {
         <Button type="submit" icon="pi pi-plus" label="Добавить" :loading="adding" />
       </form>
       <span class="spacer" />
+      <InputNumber
+        v-model="eurRate"
+        class="rate-input"
+        input-class="rate-input-field"
+        mode="decimal"
+        :min-fraction-digits="0"
+        :max-fraction-digits="6"
+        placeholder="€/$"
+        aria-label="Курс евро к доллару"
+      />
       <div class="period">
         <SelectButton v-model="period" :options="periodOptions" :allow-empty="false" aria-label="Период" />
       </div>
@@ -123,6 +147,7 @@ function onSubmit() {
       :period="period"
       :tags="tags"
       :quantities="quantities"
+      :eur-rate="eurRate"
       @remove="remove"
       @add-tag="addTag"
       @remove-tag="removeTag"
@@ -203,6 +228,14 @@ function onSubmit() {
   font-variant-numeric: tabular-nums;
   color: var(--p-text-muted-color);
 }
+:deep(.rate-input) {
+  width: 9.6em;
+  min-width: 0;
+}
+:deep(.rate-input-field) {
+  width: 100%;
+  min-width: 0;
+}
 .period {
   max-width: 100%;
   overflow-x: auto;
@@ -229,8 +262,11 @@ function onSubmit() {
     flex: 1 1 100%;
     max-width: none;
   }
-  .period {
+  .rate-input {
     order: 5;
+  }
+  .period {
+    order: 6;
     flex: 1 1 100%;
   }
   .period :deep(.p-selectbutton) {
