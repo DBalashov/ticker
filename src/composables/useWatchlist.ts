@@ -9,7 +9,6 @@ const TAGS_KEY = 'ticker:tags'
 const QUANTITIES_KEY = 'ticker:quantities'
 const EUR_RATE_KEY = 'ticker:eurRate'
 const DEFAULT_SYMBOLS = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA']
-const REFRESH_MS = 60_000
 
 function read<T>(key: string, fallback: T, valid: (v: unknown) => v is T): T {
   try {
@@ -105,9 +104,6 @@ export function useWatchlist() {
     watch(tags, (v) => write(TAGS_KEY, v), { deep: true })
     watch(quantities, (v) => write(QUANTITIES_KEY, v), { deep: true })
     watch(eurRate, (v) => write(EUR_RATE_KEY, v))
-    setInterval(() => {
-      if (!document.hidden) void loadAll()
-    }, REFRESH_MS)
     void loadAll()
   }
 
