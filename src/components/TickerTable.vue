@@ -168,8 +168,12 @@ const pieThemeColors = computed(() => {
 
 const PIE_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#a855f7', '#ec4899', '#18181b']
 
+const pieTotal = computed(() => pieItems.value.reduce((sum, it) => sum + (it.amountEur ?? 0), 0))
+
 const pieData = computed(() => ({
-  labels: pieItems.value.map((it) => it.symbol),
+  labels: pieItems.value.map(
+    (it) => `${it.symbol} (${((it.amountEur as number) / pieTotal.value * 100).toFixed(1)}%)`,
+  ),
   datasets: [
     {
       data: pieItems.value.map((it) => it.amountEur as number),
