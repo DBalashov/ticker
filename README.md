@@ -4,7 +4,7 @@ SPA-список котировок с live-данными Yahoo Finance: цен
 
 ![Ticker](docs/screenshot.jpg)
 
-Живая версия: **https://ticker.sapp.gratis**
+Живая версия: **[ticker.sapp.gratis](https://ticker.sapp.gratis/)**
 
 ## Возможности
 
